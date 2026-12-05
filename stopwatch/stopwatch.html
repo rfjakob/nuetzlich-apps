@@ -1,219 +1,640 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stopwatch</title>
-<style>
-/* VOICE: athletic, precise, quiet — a track timer, nothing decorative
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Stopwatch</title>
+    <style>
+      /* VOICE: athletic, precise, quiet — a track timer, nothing decorative
    IDEA: the trackside split board: a big lit readout, then lanes of past runs
    PICTURE: the readout itself, huge; past runs drawn as lanes filled to their length
    COLOUR and TYPE: white / deep night ground, tartan-track red accent, Archivo condensed digits + Inter
    LAYOUT: readout and controls in one centred column, run lanes beneath, same width */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#12161b);--ink:light-dark(#14181d,#eef1f4);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e3e6ea,#262c33);--lane:light-dark(#f2f4f6,#1b2128);--red:#d2412b;--red2:light-dark(#f6d9d3,#4a2420);--good:light-dark(#1f7a55,#5fd3a0)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);line-height:1.55;overflow-x:clip}
-.wrap{max-width:680px;margin:0 auto;padding:0 max(4vw,12px) clamp(12px,2.5vw,24px)}
-.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-button{font:inherit;font-weight:600;line-height:1;min-height:44px;border-radius:999px;cursor:pointer;border:1.5px solid var(--line);background:transparent;color:var(--ink);padding:0 22px}
-button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
-button:disabled{opacity:.4;cursor:default}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<main class="wrap">
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #12161b);
+        --ink: light-dark(#14181d, #eef1f4);
+        --mute: light-dark(#5d6670, #9aa4ae);
+        --line: light-dark(#e3e6ea, #262c33);
+        --lane: light-dark(#f2f4f6, #1b2128);
+        --red: #d2412b;
+        --red2: light-dark(#f6d9d3, #4a2420);
+        --good: light-dark(#1f7a55, #5fd3a0);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.55;
+        overflow-x: clip;
+      }
+      .wrap {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 0 max(4vw, 12px) clamp(12px, 2.5vw, 24px);
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        line-height: 1;
+        min-height: 44px;
+        border-radius: 999px;
+        cursor: pointer;
+        border: 1.5px solid var(--line);
+        background: transparent;
+        color: var(--ink);
+        padding: 0 22px;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--red);
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <style>
+        kbd {
+          font-size: 12px;
+          border: 1px solid var(--line);
+          border-radius: 5px;
+          padding: 1px 6px;
+        }
+        .dial {
+          margin: 0;
+          padding: clamp(12px, 2.5vw, 20px) 12px clamp(10px, 2vw, 16px);
+          border-radius: 18px;
+          background: var(--lane);
+          text-align: center;
+          position: relative;
+          overflow: hidden;
+        }
+        .read {
+          font-size: clamp(52px, 13vw, 104px);
+          font-weight: 700;
+          line-height: 1;
+          letter-spacing: -0.01em;
+        }
+        .read small {
+          font-size: 0.42em;
+          color: var(--mute);
+          font-weight: 600;
+          margin-left: 0.06em;
+        }
+        .dial.paused {
+          background: var(--red2);
+        }
+        .dial.on {
+          background: color-mix(in srgb, var(--red) 35%, var(--lane));
+        }
+        .ctl {
+          display: flex;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-top: 10px;
+        }
+        #go {
+          background: var(--red);
+          border-color: var(--red);
+          color: #fff;
+          min-width: 130px;
+          font-size: 17px;
+          min-height: 46px;
+        }
+        #go.stop {
+          background: var(--ink);
+          border-color: var(--ink);
+          color: var(--bg);
+        }
+        .ctl button:not(#go) {
+          min-height: 46px;
+        }
+      </style>
+      <section class="dial" id="dial" aria-live="off">
+        <div class="read num" id="read">0:00<small>.00</small></div>
+      </section>
+      <div class="ctl">
+        <button id="go" type="button">
+          <span>Start</span> <kbd>Space</kbd>
+        </button>
+        <button id="pause" type="button" disabled>
+          <span>Pause</span> <kbd>P</kbd>
+        </button>
+        <button id="discard" type="button" disabled>
+          Discard <kbd>Esc</kbd>
+        </button>
+      </div>
 
-<style>
-kbd{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:1px 6px}
-.dial{margin:0;padding:clamp(12px,2.5vw,20px) 12px clamp(10px,2vw,16px);border-radius:18px;background:var(--lane);text-align:center;position:relative;overflow:hidden}
-.read{font-size:clamp(52px,13vw,104px);font-weight:700;line-height:1;letter-spacing:-.01em}
-.read small{font-size:.42em;color:var(--mute);font-weight:600;margin-left:.06em}
-.dial.paused{background:var(--red2)}
-.dial.on{background:color-mix(in srgb,var(--red) 35%,var(--lane))}
-.ctl{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
-#go{background:var(--red);border-color:var(--red);color:#fff;min-width:130px;font-size:17px;min-height:46px}
-#go.stop{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.ctl button:not(#go){min-height:46px}
-</style>
-<section class="dial" id="dial" aria-live="off">
-  <div class="read num" id="read">0:00<small>.00</small></div>
-</section>
-<div class="ctl">
-  <button id="go" type="button"><span>Start</span> <kbd>Space</kbd></button>
-  <button id="pause" type="button" disabled><span>Pause</span> <kbd>P</kbd></button>
-  <button id="discard" type="button" disabled>Discard <kbd>Esc</kbd></button>
-</div>
+      <style>
+        .runs {
+          margin-top: 14px;
+        }
+        .rh {
+          display: flex;
+          justify-content: flex-end;
+          align-items: baseline;
+          gap: 12px;
+          flex-wrap: wrap;
+          border-bottom: 1px solid var(--line);
+          padding-bottom: 6px;
+        }
+        .stats {
+          display: flex;
+          gap: 18px;
+          color: var(--mute);
+          font-size: 14px;
+          flex-wrap: wrap;
+        }
+        .stats b {
+          color: var(--ink);
+          font-weight: 600;
+        }
+        .sample {
+          font-size: 13px;
+          color: var(--mute);
+          margin: 4px 0 0;
+        }
+        ol {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+          display: grid;
+          gap: 1px;
+        }
+        li {
+          display: grid;
+          grid-template-columns: 2.4em minmax(0, 1fr) auto 32px;
+          align-items: center;
+          gap: 10px;
+          padding: 0;
+        }
+        .idx {
+          color: var(--mute);
+          font-size: 14px;
+          text-align: right;
+        }
+        .bar {
+          position: relative;
+          height: 24px;
+          border-radius: 6px;
+          background: var(--lane);
+          overflow: hidden;
+        }
+        .fill {
+          position: absolute;
+          inset: 0 auto 0 0;
+          background: var(--red2);
+          border-radius: 8px;
+          transition: width 0.35s ease;
+        }
+        .fill::after {
+          content: "";
+          position: absolute;
+          right: 0;
+          top: 0;
+          bottom: 0;
+          width: 4px;
+          background: var(--red);
+          border-radius: 0 8px 8px 0;
+        }
+        .live .fill {
+          background: color-mix(in srgb, var(--red) 35%, transparent);
+          transition: none;
+        }
+        .best .fill {
+          background: color-mix(in srgb, var(--good) 22%, transparent);
+        }
+        .best .fill::after {
+          background: var(--good);
+        }
+        .avg {
+          position: absolute;
+          top: -3px;
+          bottom: -3px;
+          width: 0;
+          border-left: 1.5px dashed var(--mute);
+          opacity: 0.7;
+        }
+        .when {
+          position: absolute;
+          left: 10px;
+          top: 50%;
+          transform: translateY(-50%);
+          font-size: 13px;
+          color: var(--mute);
+          white-space: nowrap;
+        }
+        .t {
+          text-align: right;
+          line-height: 1.1;
+        }
+        .t .num {
+          font-size: 18px;
+          font-weight: 700;
+        }
+        .x {
+          width: 32px;
+          min-height: 24px;
+          height: 24px;
+          padding: 0;
+          border: 0;
+          color: var(--mute);
+          font-size: 20px;
+        }
+        .x:hover {
+          color: var(--red);
+        }
+        .empty {
+          color: var(--mute);
+          padding: 14px 0;
+          text-align: center;
+        }
+        .foot {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+          margin-top: 6px;
+          flex-wrap: wrap;
+        }
+        .foot button {
+          font-size: 13px;
+          min-height: 34px;
+          padding: 0 14px;
+        }
+        .toast {
+          color: var(--mute);
+          font-size: 14px;
+          flex: 1;
+        }
+        .fb {
+          display: flex;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        button kbd {
+          color: inherit;
+          border-color: currentColor;
+          opacity: 0.65;
+          margin-left: 4px;
+          font-weight: 400;
+        }
+        .toast button {
+          border: 0;
+          color: var(--red);
+          padding: 0 6px;
+          min-height: 40px;
+        }
+        @media (max-width: 520px) {
+          li {
+            grid-template-columns: minmax(0, 1fr) auto 32px;
+            gap: 10px;
+          }
+          .idx {
+            display: none;
+          }
+          .t .num {
+            font-size: 16px;
+          }
+          .when {
+            display: none;
+          }
+        }
+      </style>
+      <section class="runs" aria-label="Last runs">
+        <p class="sample" id="sampleNote" hidden>
+          Sample runs shown — they disappear when you record your first run.
+        </p>
+        <ol id="list"></ol>
+        <div class="foot">
+          <div class="stats" id="stats"></div>
+          <span class="toast" id="toast"></span>
+          <span class="fb"
+            ><button id="dellast" type="button">Delete last <kbd>X</kbd></button
+            ><button id="clear" type="button">Clear history</button></span
+          >
+        </div>
+      </section>
+    </main>
+    <script>
+      {
+        const $ = (id) => document.getElementById(id);
+        const KEY = "stopwatch.v1",
+          MAXSHOW = 20;
+        const pad = (n) => String(n).padStart(2, "0");
+        function parts(ms) {
+          const cs = Math.floor(ms / 10) % 100,
+            s = Math.floor(ms / 1000) % 60,
+            m = Math.floor(ms / 60000) % 60,
+            h = Math.floor(ms / 3600000);
+          return {
+            main: h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`,
+            frac: "." + pad(cs),
+          };
+        }
+        const fmt = (ms) => {
+          const p = parts(ms);
+          return p.main + p.frac;
+        };
+        const timeOf = (ts) => {
+          const d = new Date(ts),
+            t = new Date();
+          const hm = d.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          return d.toDateString() === t.toDateString()
+            ? hm
+            : d.toLocaleDateString([], { day: "numeric", month: "short" }) +
+                " " +
+                hm;
+        };
 
-<style>
-.runs{margin-top:14px}
-.rh{display:flex;justify-content:flex-end;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:6px}
-.stats{display:flex;gap:18px;color:var(--mute);font-size:14px;flex-wrap:wrap}
-.stats b{color:var(--ink);font-weight:600}
-.sample{font-size:13px;color:var(--mute);margin:4px 0 0}
-ol{list-style:none;margin:0;padding:0;display:grid;gap:1px}
-li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto 32px;align-items:center;gap:10px;padding:0}
-.idx{color:var(--mute);font-size:14px;text-align:right}
-.bar{position:relative;height:24px;border-radius:6px;background:var(--lane);overflow:hidden}
-.fill{position:absolute;inset:0 auto 0 0;background:var(--red2);border-radius:8px;transition:width .35s ease}
-.fill::after{content:"";position:absolute;right:0;top:0;bottom:0;width:4px;background:var(--red);border-radius:0 8px 8px 0}
-.live .fill{background:color-mix(in srgb,var(--red) 35%,transparent);transition:none}
-.best .fill{background:color-mix(in srgb,var(--good) 22%,transparent)}
-.best .fill::after{background:var(--good)}
-.avg{position:absolute;top:-3px;bottom:-3px;width:0;border-left:1.5px dashed var(--mute);opacity:.7}
-.when{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mute);white-space:nowrap}
-.t{text-align:right;line-height:1.1}
-.t .num{font-size:18px;font-weight:700}
-.x{width:32px;min-height:24px;height:24px;padding:0;border:0;color:var(--mute);font-size:20px}
-.x:hover{color:var(--red)}
-.empty{color:var(--mute);padding:14px 0;text-align:center}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
-.foot button{font-size:13px;min-height:34px;padding:0 14px}
-.toast{color:var(--mute);font-size:14px;flex:1}
-.fb{display:flex;gap:6px;flex-wrap:wrap}
-button kbd{color:inherit;border-color:currentColor;opacity:.65;margin-left:4px;font-weight:400}
-.toast button{border:0;color:var(--red);padding:0 6px;min-height:40px}
-@media(max-width:520px){li{grid-template-columns:minmax(0,1fr) auto 32px;gap:10px}.idx{display:none}.t .num{font-size:16px}.when{display:none}}
-</style>
-<section class="runs" aria-label="Last runs">
-  <p class="sample" id="sampleNote" hidden>Sample runs shown — they disappear when you record your first run.</p>
-  <ol id="list"></ol>
-  <div class="foot">
-    <div class="stats" id="stats"></div>
-    <span class="toast" id="toast"></span>
-    <span class="fb"><button id="dellast" type="button">Delete last <kbd>X</kbd></button><button id="clear" type="button">Clear history</button></span>
-  </div>
-</section>
+        let st = { runs: [], sample: true, start: null, acc: 0, paused: false };
+        try {
+          const s = JSON.parse(localStorage.getItem(KEY));
+          if (s && Array.isArray(s.runs)) st = Object.assign(st, s);
+        } catch (e) {}
+        if (st.sample && !st.runs.length) {
+          const now = Date.now(),
+            base = [83420, 79110, 91870, 76540, 80230, 74980];
+          st.runs = base.map((ms, i) => ({
+            id: "s" + i,
+            ms,
+            at: now - (i + 1) * 1000 * 60 * 47,
+          }));
+        }
+        const save = () => {
+          try {
+            localStorage.setItem(KEY, JSON.stringify(st));
+          } catch (e) {}
+        };
 
-</main>
-<script>
-{
-const $=id=>document.getElementById(id);
-const KEY='stopwatch.v1',MAXSHOW=20;
-const pad=n=>String(n).padStart(2,'0');
-function parts(ms){
-  const cs=Math.floor(ms/10)%100,s=Math.floor(ms/1000)%60,m=Math.floor(ms/60000)%60,h=Math.floor(ms/3600000);
-  return {main:h?`${h}:${pad(m)}:${pad(s)}`:`${m}:${pad(s)}`,frac:'.'+pad(cs)};
-}
-const fmt=ms=>{const p=parts(ms);return p.main+p.frac};
-const timeOf=ts=>{const d=new Date(ts),t=new Date();const hm=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  return d.toDateString()===t.toDateString()?hm:d.toLocaleDateString([], {day:'numeric',month:'short'})+' '+hm};
+        const elapsed = () =>
+          st.acc + (st.start != null && !st.paused ? Date.now() - st.start : 0);
+        const active = () => st.start != null || st.paused;
+        let undo = null,
+          raf = 0;
 
-let st={runs:[],sample:true,start:null,acc:0,paused:false};
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.runs))st=Object.assign(st,s)}catch(e){}
-if(st.sample&&!st.runs.length){
-  const now=Date.now(),base=[83420,79110,91870,76540,80230,74980];
-  st.runs=base.map((ms,i)=>({id:'s'+i,ms,at:now-(i+1)*1000*60*47}));
-}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+        function paint() {
+          const ms = elapsed(),
+            p = parts(ms);
+          $("read").innerHTML = p.main + "<small>" + p.frac + "</small>";
+          $("dial").classList.toggle(
+            "on",
+            st.start != null && !st.paused && ms % 1000 < 500,
+          );
+          if (!active()) return;
+          const lf = $("lf");
+          if (!lf || ms > lastMax) {
+            list();
+            return;
+          }
+          lf.style.width = ((ms / lastMax) * 100).toFixed(2) + "%";
+          $("lt").textContent = fmt(ms);
+        }
+        function loop() {
+          paint();
+          if (st.start != null && !st.paused) raf = requestAnimationFrame(loop);
+        }
+        const realRuns = () => (st.sample ? [] : st.runs);
 
-const elapsed=()=>st.acc+(st.start!=null&&!st.paused?Date.now()-st.start:0);
-const active=()=>st.start!=null||st.paused;
-let undo=null,raf=0;
+        function ui() {
+          const run = st.start != null && !st.paused,
+            go = $("go");
+          go.querySelector("span").textContent = active() ? "Stop" : "Start";
+          go.classList.toggle("stop", active());
+          $("pause").disabled = !active();
+          $("pause").querySelector("span").textContent = st.paused
+            ? "Resume"
+            : "Pause";
+          $("discard").disabled = !active();
+          $("dial").className =
+            "dial" + (run ? " run" : st.paused ? " paused" : "");
+          list();
+          paint();
+        }
 
-function paint(){
-  const ms=elapsed(),p=parts(ms);
-  $('read').innerHTML=p.main+'<small>'+p.frac+'</small>';
-  $('dial').classList.toggle('on',st.start!=null&&!st.paused&&ms%1000<500);
-  if(!active())return;
-  const lf=$('lf');
-  if(!lf||ms>lastMax){list();return}
-  lf.style.width=(ms/lastMax*100).toFixed(2)+'%';
-  $('lt').textContent=fmt(ms);
-}
-function loop(){paint();if(st.start!=null&&!st.paused)raf=requestAnimationFrame(loop)}
-const realRuns=()=>st.sample?[]:st.runs;
-
-function ui(){
-  const run=st.start!=null&&!st.paused,go=$('go');
-  go.querySelector('span').textContent=active()?'Stop':'Start';go.classList.toggle('stop',active());
-  $('pause').disabled=!active();$('pause').querySelector('span').textContent=st.paused?'Resume':'Pause';
-  $('discard').disabled=!active();
-  $('dial').className='dial'+(run?' run':st.paused?' paused':'');
-  list();paint();
-}
-
-let lastMax=0;
-function list(){
-  const runs=st.runs.slice(0,MAXSHOW),cur=active()?elapsed():null;
-  $('sampleNote').hidden=!st.sample||!runs.length;
-  $('clear').disabled=$('dellast').disabled=!st.runs.length;
-  if(!runs.length&&cur==null){$('list').innerHTML='<li class="empty" style="display:block">No runs yet — press Start.</li>';$('stats').innerHTML='';lastMax=0;return}
-  const ms=runs.map(r=>r.ms);
-  const max=lastMax=Math.max(1,cur||0,...ms);
-  const min=ms.length?Math.min(...ms):0,avg=ms.length?ms.reduce((a,b)=>a+b,0)/ms.length:0;
-  $('stats').innerHTML=ms.length?`<span>Runs <b>${st.runs.length}</b></span><span>Best <b class="num">${fmt(min)}</b></span><span>Avg <b class="num">${fmt(avg)}</b></span>`:'';
-  const avgL=ms.length?`<div class="avg" style="left:${(avg/max*100).toFixed(2)}%"></div>`:'';
-  const live=cur==null?'':`<li class="live"><span class="idx num">#${(st.sample?0:st.runs.length)+1}</span><div class="bar"><div class="fill" id="lf" style="width:${(cur/max*100).toFixed(2)}%"></div>${avgL}<span class="when">${st.paused?'paused':'now'}</span></div><div class="t"><div class="num" id="lt">${fmt(cur)}</div></div><span></span></li>`;
-  $('list').innerHTML=live+runs.map((r,i)=>{
-    const w=(r.ms/max*100).toFixed(2),n=st.runs.length-i;
-    return `<li class="${r.ms===min&&runs.length>1?'best':''}">
+        let lastMax = 0;
+        function list() {
+          const runs = st.runs.slice(0, MAXSHOW),
+            cur = active() ? elapsed() : null;
+          $("sampleNote").hidden = !st.sample || !runs.length;
+          $("clear").disabled = $("dellast").disabled = !st.runs.length;
+          if (!runs.length && cur == null) {
+            $("list").innerHTML =
+              '<li class="empty" style="display:block">No runs yet — press Start.</li>';
+            $("stats").innerHTML = "";
+            lastMax = 0;
+            return;
+          }
+          const ms = runs.map((r) => r.ms);
+          const max = (lastMax = Math.max(1, cur || 0, ...ms));
+          const min = ms.length ? Math.min(...ms) : 0,
+            avg = ms.length ? ms.reduce((a, b) => a + b, 0) / ms.length : 0;
+          $("stats").innerHTML = ms.length
+            ? `<span>Runs <b>${st.runs.length}</b></span><span>Best <b class="num">${fmt(min)}</b></span><span>Avg <b class="num">${fmt(avg)}</b></span>`
+            : "";
+          const avgL = ms.length
+            ? `<div class="avg" style="left:${((avg / max) * 100).toFixed(2)}%"></div>`
+            : "";
+          const live =
+            cur == null
+              ? ""
+              : `<li class="live"><span class="idx num">#${(st.sample ? 0 : st.runs.length) + 1}</span><div class="bar"><div class="fill" id="lf" style="width:${((cur / max) * 100).toFixed(2)}%"></div>${avgL}<span class="when">${st.paused ? "paused" : "now"}</span></div><div class="t"><div class="num" id="lt">${fmt(cur)}</div></div><span></span></li>`;
+          $("list").innerHTML =
+            live +
+            runs
+              .map((r, i) => {
+                const w = ((r.ms / max) * 100).toFixed(2),
+                  n = st.runs.length - i;
+                return `<li class="${r.ms === min && runs.length > 1 ? "best" : ""}">
       <span class="idx num">#${n}</span>
-      <div class="bar" title="${fmt(r.ms)} — ${(r.ms/max*100).toFixed(0)}% of longest"><div class="fill" style="width:${w}%"></div><div class="avg" style="left:${(avg/max*100).toFixed(2)}%"></div><span class="when">${timeOf(r.at)}${r.ms===min&&runs.length>1?' · best':''}</span></div>
+      <div class="bar" title="${fmt(r.ms)} — ${((r.ms / max) * 100).toFixed(0)}% of longest"><div class="fill" style="width:${w}%"></div><div class="avg" style="left:${((avg / max) * 100).toFixed(2)}%"></div><span class="when">${timeOf(r.at)}${r.ms === min && runs.length > 1 ? " · best" : ""}</span></div>
       <div class="t"><div class="num">${fmt(r.ms)}</div></div>
-      <button class="x" type="button" data-id="${String(r.id).replace(/[^\w-]/g,'')}" aria-label="Delete run ${n}">×</button></li>`}).join('');
-}
+      <button class="x" type="button" data-id="${String(r.id).replace(/[^\w-]/g, "")}" aria-label="Delete run ${n}">×</button></li>`;
+              })
+              .join("");
+        }
 
-function toast(msg,undoFn){
-  undo=undoFn;$('toast').innerHTML='';
-  if(!msg)return;
-  $('toast').append(msg);
-  if(undoFn){const b=document.createElement('button');b.type='button';b.textContent='Undo';b.onclick=()=>{undo&&undo();toast('')};$('toast').append(b)}
-}
+        function toast(msg, undoFn) {
+          undo = undoFn;
+          $("toast").innerHTML = "";
+          if (!msg) return;
+          $("toast").append(msg);
+          if (undoFn) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = "Undo";
+            b.onclick = () => {
+              undo && undo();
+              toast("");
+            };
+            $("toast").append(b);
+          }
+        }
 
-function start(){st.start=Date.now();st.acc=0;st.paused=false;save();ui();cancelAnimationFrame(raf);loop()}
-function stop(){
-  const ms=elapsed();st.start=null;st.acc=0;st.paused=false;
-  if(ms>=10){
-    if(st.sample){st.runs=[];st.sample=false}
-    st.runs.unshift({id:Date.now().toString(36),ms,at:Date.now()});
-  }
-  save();ui();list();toast('');
-  const p=parts(ms);$('read').innerHTML=p.main+'<small>'+p.frac+'</small>';
-}
-function togglePause(){
-  if(!active())return;
-  if(st.paused){st.start=Date.now();st.paused=false;loop()}
-  else{st.acc+=Date.now()-st.start;st.start=null;st.paused=true}
-  save();ui();
-}
-function discard(){
-  if(!active())return;
-  const snap={start:st.start,acc:st.acc,paused:st.paused};
-  st.start=null;st.acc=0;st.paused=false;save();ui();
-  toast('Run discarded.',()=>{Object.assign(st,snap);save();ui();loop()});
-}
+        function start() {
+          st.start = Date.now();
+          st.acc = 0;
+          st.paused = false;
+          save();
+          ui();
+          cancelAnimationFrame(raf);
+          loop();
+        }
+        function stop() {
+          const ms = elapsed();
+          st.start = null;
+          st.acc = 0;
+          st.paused = false;
+          if (ms >= 10) {
+            if (st.sample) {
+              st.runs = [];
+              st.sample = false;
+            }
+            st.runs.unshift({
+              id: Date.now().toString(36),
+              ms,
+              at: Date.now(),
+            });
+          }
+          save();
+          ui();
+          list();
+          toast("");
+          const p = parts(ms);
+          $("read").innerHTML = p.main + "<small>" + p.frac + "</small>";
+        }
+        function togglePause() {
+          if (!active()) return;
+          if (st.paused) {
+            st.start = Date.now();
+            st.paused = false;
+            loop();
+          } else {
+            st.acc += Date.now() - st.start;
+            st.start = null;
+            st.paused = true;
+          }
+          save();
+          ui();
+        }
+        function discard() {
+          if (!active()) return;
+          const snap = { start: st.start, acc: st.acc, paused: st.paused };
+          st.start = null;
+          st.acc = 0;
+          st.paused = false;
+          save();
+          ui();
+          toast("Run discarded.", () => {
+            Object.assign(st, snap);
+            save();
+            ui();
+            loop();
+          });
+        }
 
-$('go').onclick=()=>active()?stop():start();
-$('pause').onclick=togglePause;
-$('discard').onclick=discard;
-$('dellast').onclick=()=>delRun(0);
-$('list').addEventListener('click',e=>{
-  const b=e.target.closest('.x');if(!b)return;
-  const i=st.runs.findIndex(r=>String(r.id).replace(/[^\w-]/g,'')===b.dataset.id);if(i<0)return;
-  delRun(i);
-});
-function delRun(i){
-  if(i<0||i>=st.runs.length)return;
-  const [r]=st.runs.splice(i,1);save();list();ui();
-  toast('Run deleted.',()=>{st.runs.splice(i,0,r);save();list();ui()});
-}
-$('clear').onclick=()=>{
-  const old=st.runs,wasS=st.sample;st.runs=[];st.sample=false;save();list();ui();
-  toast('History cleared.',()=>{st.runs=old;st.sample=wasS;save();list();ui()});
-};
-document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,textarea')||e.metaKey||e.ctrlKey||e.altKey)return;
-  if(e.code==='Space'){e.preventDefault();if(e.target.closest&&e.target.closest('button'))e.target.blur();if(e.repeat)return;active()?stop():start()}
-  else if(e.key==='p'||e.key==='P')togglePause();
-  else if(e.key==='Escape')discard();
-  else if(e.key==='x'||e.key==='X'){if(!e.repeat)delRun(0)}
-});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.start!=null&&!st.paused){cancelAnimationFrame(raf);loop()}});
+        $("go").onclick = () => (active() ? stop() : start());
+        $("pause").onclick = togglePause;
+        $("discard").onclick = discard;
+        $("dellast").onclick = () => delRun(0);
+        $("list").addEventListener("click", (e) => {
+          const b = e.target.closest(".x");
+          if (!b) return;
+          const i = st.runs.findIndex(
+            (r) => String(r.id).replace(/[^\w-]/g, "") === b.dataset.id,
+          );
+          if (i < 0) return;
+          delRun(i);
+        });
+        function delRun(i) {
+          if (i < 0 || i >= st.runs.length) return;
+          const [r] = st.runs.splice(i, 1);
+          save();
+          list();
+          ui();
+          toast("Run deleted.", () => {
+            st.runs.splice(i, 0, r);
+            save();
+            list();
+            ui();
+          });
+        }
+        $("clear").onclick = () => {
+          const old = st.runs,
+            wasS = st.sample;
+          st.runs = [];
+          st.sample = false;
+          save();
+          list();
+          ui();
+          toast("History cleared.", () => {
+            st.runs = old;
+            st.sample = wasS;
+            save();
+            list();
+            ui();
+          });
+        };
+        document.addEventListener("keydown", (e) => {
+          if (
+            e.target.closest("input,textarea") ||
+            e.metaKey ||
+            e.ctrlKey ||
+            e.altKey
+          )
+            return;
+          if (e.code === "Space") {
+            e.preventDefault();
+            if (e.target.closest && e.target.closest("button")) e.target.blur();
+            if (e.repeat) return;
+            active() ? stop() : start();
+          } else if (e.key === "p" || e.key === "P") togglePause();
+          else if (e.key === "Escape") discard();
+          else if (e.key === "x" || e.key === "X") {
+            if (!e.repeat) delRun(0);
+          }
+        });
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden && st.start != null && !st.paused) {
+            cancelAnimationFrame(raf);
+            loop();
+          }
+        });
 
-ui();list();if(st.start!=null&&!st.paused)loop();
-}
-</script>
-</body>
+        ui();
+        list();
+        if (st.start != null && !st.paused) loop();
+      }
+    </script>
+  </body>
 </html>
