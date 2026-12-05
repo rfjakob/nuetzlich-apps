@@ -51,7 +51,6 @@
         font-weight: 600;
         line-height: 1;
         min-height: 44px;
-        border-radius: 999px;
         cursor: pointer;
         border: 1.5px solid var(--line);
         background: transparent;
@@ -79,13 +78,11 @@
       kbd {
         font-size: 12px;
         border: 1px solid var(--line);
-        border-radius: 5px;
         padding: 1px 6px;
       }
       .dial {
         margin: 0;
         padding: clamp(12px, 2.5vw, 20px) 12px clamp(10px, 2vw, 16px);
-        border-radius: 18px;
         background: var(--lane);
         text-align: center;
         position: relative;
@@ -175,7 +172,6 @@
       .bar {
         position: relative;
         height: 24px;
-        border-radius: 6px;
         background: var(--lane);
         overflow: hidden;
       }
@@ -183,7 +179,6 @@
         position: absolute;
         inset: 0 auto 0 0;
         background: var(--red2);
-        border-radius: 6px;
         transition: width 0.35s ease;
       }
       .fill::after {
@@ -194,7 +189,6 @@
         bottom: 0;
         width: 4px;
         background: var(--red);
-        border-radius: 0 6px 6px 0;
       }
       .live .fill {
         background: color-mix(in srgb, var(--red) 35%, transparent);
