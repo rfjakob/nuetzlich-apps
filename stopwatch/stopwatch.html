@@ -322,7 +322,9 @@
           <span class="toast" id="toast"></span>
           <span class="fb"
             ><button id="dellast" type="button">Delete last <kbd>X</kbd></button
-            ><button id="clear" type="button">Clear history</button></span
+            ><button id="clear" type="button">
+              Clear history <kbd>C</kbd>
+            </button></span
           >
         </div>
       </section>
@@ -606,6 +608,8 @@
           else if (e.key === "Escape") discard();
           else if (e.key === "x" || e.key === "X") {
             if (!e.repeat) delRun(0);
+          } else if (e.key === "c" || e.key === "C") {
+            if (!e.repeat) $("clear").click();
           }
         });
         document.addEventListener("visibilitychange", () => {
